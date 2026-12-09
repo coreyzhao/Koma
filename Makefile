@@ -1,5 +1,5 @@
 SWIFTC = xcrun swiftc -swift-version 6
-CORE = Sources/Dialogue.swift
+CORE = Sources/Dialogue.swift Sources/Page.swift
 
 test:
 	@mkdir -p .build
