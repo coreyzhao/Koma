@@ -79,6 +79,7 @@ final class Koma: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func start() {
         guard !selecting, !reader.running else { return }
+        reader.stopPreview()
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
             let prompt = NSAlert()
             prompt.messageText = "Allow Koma to see the manga"

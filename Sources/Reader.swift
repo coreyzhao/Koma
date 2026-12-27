@@ -2,14 +2,18 @@ import AVFoundation
 import AppKit
 
 @MainActor
-final class Reader: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+final class Reader: NSObject, ObservableObject {
     @Published private(set) var running = false
     @Published private(set) var paused = false
     @Published private(set) var progress = "Finding dialogue…"
     @Published private(set) var canReplay = false
     @Published private(set) var canSkip = false
+    @Published private(set) var previewing = false
     @Published var voiceID: String {
-        didSet { UserDefaults.standard.set(voiceID, forKey: "voice") }
+        didSet {
+            stopPreview()
+            UserDefaults.standard.set(voiceID, forKey: "voice")
+        }
     }
     @Published var speed: Double {
         didSet { UserDefaults.standard.set(speed, forKey: "speed") }
@@ -17,7 +21,7 @@ final class Reader: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     let voices: [AVSpeechSynthesisVoice]
     var onStop: (Error?) -> Void = { _ in }
 
-    private let speech = AVSpeechSynthesizer()
+    private let narrator = Narrator()
     private let capture = Capture()
     private let highlight = Highlight()
     private var connection: Task<Void, Never>?
@@ -26,7 +30,6 @@ final class Reader: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     private var visible: [Bubble] = []
     private var pending: [Bubble] = []
     private var imageSize = CGSize.zero
-    private var utterance: AVSpeechUtterance?
     private var total = 0
 
     override init() {
@@ -35,14 +38,40 @@ final class Reader: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             $0.language.hasPrefix("en-") && $0.voiceTraits.isEmpty
         }.sorted { $0.name < $1.name }
         voices = installed
-        let saved = installed.first { $0.identifier == defaults.string(forKey: "voice") }
-        let premium = installed.first { $0.quality == .premium && $0.language == "en-US" }
-        voiceID = (saved ?? premium ?? AVSpeechSynthesisVoice(language: "en-US"))?.identifier ?? ""
+        let saved = defaults.string(forKey: "voice")
+        if let saved, Voice(rawValue: saved) != nil || installed.contains(where: { $0.identifier == saved }) {
+            voiceID = saved
+        } else {
+            voiceID = Voice.heart.rawValue
+        }
         speed = defaults.object(forKey: "speed") as? Double ?? 1
         super.init()
-        speech.delegate = self
+        narrator.onLine = { [weak self] location in
+            guard let self, let bubble = pending.first else { return }
+            highlight.mark(bubble, at: location, imageSize: imageSize)
+        }
+        narrator.onFinish = { [weak self] in
+            guard let self else { return }
+            if previewing { stopPreview() } else { next() }
+        }
         capture.onChange = { [weak self] image in self?.changed(image) }
         capture.onError = { [weak self] error in self?.stop(error) }
+    }
+
+    func preview() {
+        if previewing {
+            stopPreview()
+            return
+        }
+        previewing = true
+        let sample = Line(text: "Hey, wait up! Did that cat just talk?", box: .zero)
+        narrator.speak(Bubble([sample]), voiceID: voiceID, speed: speed)
+    }
+
+    func stopPreview() {
+        guard previewing else { return }
+        previewing = false
+        narrator.stop()
     }
 
     func start(_ area: ReadingArea) {
@@ -72,6 +101,7 @@ final class Reader: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         history = ReadingHistory()
         canReplay = false
         paused = false
+        narrator.setPaused(false)
         running = false
         onStop(error)
     }
@@ -104,18 +134,14 @@ final class Reader: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
 
     func togglePause() {
         paused.toggle()
-        if paused {
-            speech.pauseSpeaking(at: .immediate)
-        } else if utterance != nil {
-            speech.continueSpeaking()
-        } else {
-            play()
-        }
+        narrator.setPaused(paused)
+        if !paused && !canSkip { play() }
     }
 
     func replay() {
         silence()
         paused = false
+        narrator.setPaused(false)
         history = ReadingHistory()
         pending = visible
         total = pending.count
@@ -126,13 +152,12 @@ final class Reader: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         guard let current = pending.first else { return }
         history.finish(current)
         pending.removeFirst()
-        silence()
+        silence(keepNext: true)
         play()
     }
 
-    private func silence() {
-        utterance = nil
-        speech.stopSpeaking(at: .immediate)
+    private func silence(keepNext: Bool = false) {
+        narrator.stop(keepNext: keepNext)
         highlight.mark(nil)
         canSkip = false
     }
@@ -144,33 +169,8 @@ final class Reader: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             return
         }
         progress = "Reading \(total - pending.count + 1) of \(total)"
-        let words = AVSpeechUtterance(string: current.text)
-        words.voice = AVSpeechSynthesisVoice(identifier: voiceID) ?? AVSpeechSynthesisVoice(language: "en-US")
-        words.rate = AVSpeechUtteranceDefaultSpeechRate * Float(speed)
-        words.postUtteranceDelay = 0.24
-        utterance = words
         canSkip = true
         highlight.mark(current, imageSize: imageSize)
-        speech.speak(words)
-    }
-
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        let id = ObjectIdentifier(utterance)
-        Task { @MainActor in
-            if let current = self.utterance, ObjectIdentifier(current) == id { next() }
-        }
-    }
-
-    nonisolated func speechSynthesizer(
-        _ synthesizer: AVSpeechSynthesizer,
-        willSpeakRangeOfSpeechString range: NSRange, utterance: AVSpeechUtterance
-    ) {
-        let id = ObjectIdentifier(utterance)
-        Task { @MainActor in
-            guard let current = self.utterance, ObjectIdentifier(current) == id, let bubble = pending.first else {
-                return
-            }
-            highlight.mark(bubble, at: range.location, imageSize: imageSize)
-        }
+        narrator.speak(current, following: pending.dropFirst().first, voiceID: voiceID, speed: speed)
     }
 }

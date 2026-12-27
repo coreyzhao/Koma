@@ -9,7 +9,7 @@ struct Bubble {
     let lines: [Line]
     let box: CGRect
     let text: String
-    private let lineStarts: [Int]
+    let lineStarts: [Int]
 
     init(_ lines: [Line]) {
         precondition(!lines.isEmpty)

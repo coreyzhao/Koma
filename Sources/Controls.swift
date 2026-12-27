@@ -51,7 +51,20 @@ struct Setup: View {
             HStack {
                 Label("Voice", systemImage: "waveform")
                 Spacer()
+                Button(action: reader.preview) {
+                    Image(systemName: reader.previewing ? "stop.circle.fill" : "play.circle.fill")
+                        .font(.system(size: 19))
+                        .foregroundStyle(accent)
+                        .frame(width: 26, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(reader.previewing ? "Stop preview" : "Preview voice")
+                .help(reader.previewing ? "Stop preview" : "Preview voice")
                 Picker("Voice", selection: $reader.voiceID) {
+                    ForEach(Voice.allCases, id: \.rawValue) { voice in
+                        Text(voice.name).tag(voice.rawValue)
+                    }
+                    Divider()
                     ForEach(reader.voices, id: \.identifier) { voice in
                         Text("\(voice.name) · \(voice.language.suffix(2))").tag(voice.identifier)
                     }
