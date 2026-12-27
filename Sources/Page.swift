@@ -48,7 +48,9 @@ struct Page {
     func ordered(_ bubbles: [Bubble]) -> [Bubble] {
         let visible = bubbles.filter { bubble in
             let line = bubble.lines.last!.box
-            return height - line.maxY > line.height * 0.75 && bubble.box.minY > 1
+            let complete = bubble.text.last.map { ".!?…".contains($0) } ?? false
+            let clearance = line.height * (complete ? 0.5 : 1.5)
+            return height - line.maxY > clearance && bubble.box.minY > 1
         }
         return panels(visible, in: CGRect(x: 0, y: 0, width: width, height: height))
     }
@@ -59,8 +61,9 @@ struct Page {
             if let cut = gutter(in: rect, horizontal: horizontal, between: bubbles) {
                 let first = bubbles.filter { horizontal ? $0.box.midY < cut : $0.box.midX > cut }
                 let second = bubbles.filter { horizontal ? $0.box.midY >= cut : $0.box.midX <= cut }
-                let (a, b) = rect.divided(atDistance: horizontal ? cut - rect.minY : rect.maxX - cut,
-                                          from: horizontal ? .minYEdge : .maxXEdge)
+                let (a, b) = rect.divided(
+                    atDistance: horizontal ? cut - rect.minY : rect.maxX - cut,
+                    from: horizontal ? .minYEdge : .maxXEdge)
                 return panels(first, in: a) + panels(second, in: b)
             }
         }
@@ -87,9 +90,11 @@ struct Page {
             run = ink * 40 <= end - start ? run + 1 : 0
             if run >= 2 {
                 let position = CGFloat(i) / scale
-                if position > lower && !boxes.contains(where: {
-                    horizontal ? ($0.minY...$0.maxY).contains(position) : ($0.minX...$0.maxX).contains(position)
-                }) {
+                if position > lower
+                    && !boxes.contains(where: {
+                        horizontal ? ($0.minY...$0.maxY).contains(position) : ($0.minX...$0.maxX).contains(position)
+                    })
+                {
                     return position
                 }
             }
@@ -97,7 +102,7 @@ struct Page {
         return nil
     }
 
-    static func rows(_ bubbles: [Bubble]) -> [Bubble] {
+    private static func rows(_ bubbles: [Bubble]) -> [Bubble] {
         var remaining = bubbles.sorted { $0.box.minY < $1.box.minY }
         var result: [Bubble] = []
         while let top = remaining.first {

@@ -9,9 +9,10 @@ struct Bubble {
     let lines: [Line]
     let box: CGRect
     let text: String
-    let lineStarts: [Int]
+    private let lineStarts: [Int]
 
     init(_ lines: [Line]) {
+        precondition(!lines.isEmpty)
         self.lines = lines
         box = lines.reduce(CGRect.null) { $0.union($1.box) }
         var starts: [Int] = []
@@ -40,6 +41,16 @@ struct Bubble {
 }
 
 enum Dialogue {
+    static func isDialogue(_ text: String) -> Bool {
+        let letters = text.filter(\.isLetter)
+        guard letters.count >= 2 || ["A", "I", "O"].contains(letters.uppercased()),
+            letters.count * 3 >= text.count
+        else { return false }
+        let lower = text.lowercased()
+        let navigation = ["next chapter", "previous chapter", "next page", "previous page", "back to top"]
+        return !navigation.contains(lower) && !lower.contains("://") && !lower.contains("www.")
+    }
+
     static func recognize(_ image: CGImage) throws -> [Line] {
         let request = VNRecognizeTextRequest()
         request.recognitionLanguages = ["en-US"]
@@ -52,10 +63,9 @@ enum Dialogue {
                 return nil
             }
             let text = candidate.string.trimmingCharacters(in: .whitespacesAndNewlines)
-            let letters = text.filter(\.isLetter)
-            guard letters.count >= 2 || ["A", "I", "O"].contains(letters.uppercased()),
-                  letters.count * 3 >= text.count else { return nil }
-            var box = VNImageRectForNormalizedRect(observation.boundingBox, image.width, image.height)
+            let bounds = observation.boundingBox.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+            guard isDialogue(text), !bounds.isEmpty else { return nil }
+            var box = VNImageRectForNormalizedRect(bounds, image.width, image.height)
             box.origin.y = CGFloat(image.height) - box.maxY
             return Line(text: text, box: box)
         }

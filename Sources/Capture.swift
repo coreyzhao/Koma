@@ -7,13 +7,15 @@ struct ReadingArea {
     let frame: CGRect
 
     var displayRect: CGRect {
-        CGRect(x: frame.minX - screen.frame.minX, y: screen.frame.maxY - frame.maxY,
-               width: frame.width, height: frame.height)
+        CGRect(
+            x: frame.minX - screen.frame.minX, y: screen.frame.maxY - frame.maxY,
+            width: frame.width, height: frame.height)
     }
 
     @MainActor var desktopRect: CGRect {
-        CGRect(x: frame.minX, y: (NSScreen.screens.first?.frame.maxY ?? 0) - frame.maxY,
-               width: frame.width, height: frame.height)
+        CGRect(
+            x: frame.minX, y: (NSScreen.screens.first?.frame.maxY ?? 0) - frame.maxY,
+            width: frame.width, height: frame.height)
     }
 }
 
@@ -46,8 +48,9 @@ final class Capture: NSObject, @preconcurrency SCStreamOutput, SCStreamDelegate 
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         try Task.checkCancellation()
         guard let display = content.displays.first(where: { $0.displayID == area.screen.cgDirectDisplayID }),
-              let window = content.windows.first(where: { $0.windowID == id }),
-              window.frame.contains(rect) else {
+            let window = content.windows.first(where: { $0.windowID == id }),
+            window.frame.contains(rect)
+        else {
             throw CaptureError.outsideWindow
         }
 
@@ -84,15 +87,16 @@ final class Capture: NSObject, @preconcurrency SCStreamOutput, SCStreamDelegate 
         }
     }
 
-    static func frontWindow(over rect: CGRect) -> CGWindowID? {
+    private static func frontWindow(over rect: CGRect) -> CGWindowID? {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
         guard let windows = list as? [[String: Any]] else { return nil }
         for entry in windows {
             guard entry[kCGWindowLayer as String] as? Int == 0,
-                  entry[kCGWindowOwnerPID as String] as? pid_t != ProcessInfo.processInfo.processIdentifier,
-                  let bounds = entry[kCGWindowBounds as String] as? [String: CGFloat],
-                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary),
-                  frame.intersects(rect) else { continue }
+                entry[kCGWindowOwnerPID as String] as? pid_t != ProcessInfo.processInfo.processIdentifier,
+                let bounds = entry[kCGWindowBounds as String] as? [String: CGFloat],
+                let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary),
+                frame.intersects(rect)
+            else { continue }
             return frame.contains(rect) ? entry[kCGWindowNumber as String] as? CGWindowID : nil
         }
         return nil
@@ -109,13 +113,15 @@ final class Capture: NSObject, @preconcurrency SCStreamOutput, SCStreamDelegate 
 
     func stream(_ stream: SCStream, didOutputSampleBuffer buffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard stream === self.stream, buffer.isValid,
-              let metadata = CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: false)
+            let metadata = CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: false)
                 as? [[SCStreamFrameInfo: Any]],
-              metadata.first?[.status] as? Int == SCFrameStatus.complete.rawValue,
-              let pixels = buffer.imageBuffer else { return }
+            metadata.first?[.status] as? Int == SCFrameStatus.complete.rawValue,
+            let pixels = buffer.imageBuffer
+        else { return }
         var image: CGImage?
         guard VTCreateCGImageFromCVPixelBuffer(pixels, options: nil, imageOut: &image) == noErr,
-              let image else {
+            let image
+        else {
             onError(CaptureError.missingImage)
             return
         }

@@ -161,11 +161,15 @@ final class Reader: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         }
     }
 
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer,
-                                       willSpeakRangeOfSpeechString range: NSRange, utterance: AVSpeechUtterance) {
+    nonisolated func speechSynthesizer(
+        _ synthesizer: AVSpeechSynthesizer,
+        willSpeakRangeOfSpeechString range: NSRange, utterance: AVSpeechUtterance
+    ) {
         let id = ObjectIdentifier(utterance)
         Task { @MainActor in
-            guard let current = self.utterance, ObjectIdentifier(current) == id, let bubble = pending.first else { return }
+            guard let current = self.utterance, ObjectIdentifier(current) == id, let bubble = pending.first else {
+                return
+            }
             highlight.mark(bubble, at: range.location, imageSize: imageSize)
         }
     }

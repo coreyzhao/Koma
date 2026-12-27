@@ -5,8 +5,9 @@ import SwiftUI
 final class Koma: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let reader = Reader()
     private let picker = AreaPicker()
-    private let panel = NSPanel(contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
-                                backing: .buffered, defer: false)
+    private let panel = NSPanel(
+        contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
+        backing: .buffered, defer: false)
     private var home: CGPoint?
     private var selecting = false
 
@@ -65,7 +66,8 @@ final class Koma: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func sample() {
         guard let url = Bundle.main.url(forResource: "Sample", withExtension: "html"),
-              NSWorkspace.shared.open(url) else {
+            NSWorkspace.shared.open(url)
+        else {
             alert("The sample page couldn’t open. Check your default browser.")
             return
         }
@@ -80,11 +82,13 @@ final class Koma: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
             let prompt = NSAlert()
             prompt.messageText = "Allow Koma to see the manga"
-            prompt.informativeText = "In System Settings, turn on Koma under Screen & System Audio Recording. Reopen Koma if macOS asks. Koma only reads while you run it. Nothing is saved or uploaded."
+            prompt.informativeText =
+                "In System Settings, turn on Koma under Screen & System Audio Recording. Reopen Koma if macOS asks. Koma only reads while you run it. Nothing is saved or uploaded."
             prompt.addButton(withTitle: "Open Settings")
             prompt.addButton(withTitle: "Cancel")
             if prompt.runModal() == .alertFirstButtonReturn {
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+                NSWorkspace.shared.open(
+                    URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
             }
             return
         }

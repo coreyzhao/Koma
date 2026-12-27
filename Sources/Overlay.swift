@@ -25,8 +25,9 @@ final class AreaPicker {
         for screen in NSScreen.screens {
             let view = SelectionView(frame: CGRect(origin: .zero, size: screen.frame.size))
             view.complete = { [weak self] rect in
-                self?.windows.forEach { $0.orderOut(nil) }
-                self?.windows.removeAll()
+                guard let self else { return }
+                for panel in windows { panel.orderOut(nil) }
+                windows.removeAll()
                 completion(rect.map { ReadingArea(screen: screen, frame: $0) })
             }
             let window = Overlay(frame: screen.frame, content: view, interactive: true)
@@ -59,7 +60,8 @@ private final class SelectionView: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         let end = event.locationInWindow
-        selection = CGRect(x: start.x, y: start.y, width: end.x - start.x, height: end.y - start.y)
+        selection =
+            CGRect(x: start.x, y: start.y, width: end.x - start.x, height: end.y - start.y)
             .standardized.intersection(bounds).integral
         needsDisplay = true
     }
@@ -72,6 +74,10 @@ private final class SelectionView: NSView {
             return
         }
         complete?(window?.convertToScreen(selection))
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { complete?(nil) }
     }
 
     override func cancelOperation(_ sender: Any?) { complete?(nil) }
@@ -89,9 +95,11 @@ private final class SelectionView: NSView {
             return
         }
 
-        let label = NSAttributedString(string: prompt, attributes: [
-            .font: NSFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: NSColor.white
-        ])
+        let label = NSAttributedString(
+            string: prompt,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: NSColor.white,
+            ])
         let size = label.size()
         let point = CGPoint(x: bounds.midX - size.width / 2, y: bounds.maxY - 94)
         let rect = CGRect(origin: point, size: size).insetBy(dx: -20, dy: -12)

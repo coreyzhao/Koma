@@ -1,5 +1,5 @@
-import SwiftUI
 import AVFoundation
+import SwiftUI
 
 private let ink = Color(red: 0.12, green: 0.11, blue: 0.10)
 private let paper = Color(red: 0.99, green: 0.98, blue: 0.95)
@@ -10,7 +10,8 @@ struct Setup: View {
     let start: () -> Void
     let sample: () -> Void
 
-    private static let comic = Bundle.main.url(forResource: "Moon", withExtension: "png").flatMap(NSImage.init(contentsOf:))
+    private static let comic = Bundle.main.url(forResource: "Moon", withExtension: "png").flatMap(
+        NSImage.init(contentsOf:))
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,12 +32,12 @@ struct Setup: View {
 
             if let comic = Self.comic {
                 Image(nsImage: comic)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 316, height: 140, alignment: .top)
-                .clipped()
-                .overlay(Rectangle().strokeBorder(ink, lineWidth: 2))
-                .accessibilityHidden(true)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 316, height: 140, alignment: .top)
+                    .clipped()
+                    .overlay(Rectangle().strokeBorder(ink, lineWidth: 2))
+                    .accessibilityHidden(true)
             }
 
             Text("Click Start and drag over the manga. Let Koma finish reading, then scroll down.")
@@ -112,11 +113,14 @@ struct Player: View {
             HStack(spacing: 10) {
                 control("arrow.counterclockwise", "Replay visible dialogue", reader.replay)
                     .disabled(!reader.canReplay)
-                control(reader.paused ? "play.fill" : "pause.fill",
-                        reader.paused ? "Resume" : "Pause", reader.togglePause)
+                control(
+                    reader.paused ? "play.fill" : "pause.fill",
+                    reader.paused ? "Resume" : "Pause", reader.togglePause)
                 control("forward.end.fill", "Next bubble", reader.next)
                     .disabled(!reader.canSkip || reader.paused)
-                Button { reader.stop() } label: {
+                Button {
+                    reader.stop()
+                } label: {
                     Label("Stop", systemImage: "stop.fill")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
