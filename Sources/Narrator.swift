@@ -29,16 +29,30 @@ actor Kokoro {
     func render(_ bubble: Bubble, voice: Voice, speed: Double) -> Clip? {
         guard !Task.isCancelled, bubble.text.count <= 500 else { return nil }
         let starts = NSMutableArray()
-        let text = bubble.text
-        let lines = zip(bubble.lineStarts, bubble.lineStarts.dropFirst() + [text.utf16.count]).map { start, end in
-            (text as NSString).substring(with: NSRange(location: start, length: end - start))
-                .trimmingCharacters(in: .whitespaces)
+        let text = bubble.text as NSString
+        let ends = bubble.lineStarts.dropFirst() + [text.length]
+        var phrases = [String]()
+        var offsets = [(phrase: Int, position: Int)]()
+        for (start, end) in zip(bubble.lineStarts, ends) {
+            if start == 0 || !CharacterSet.letters.contains(UnicodeScalar(text.character(at: start - 1)) ?? " ") {
+                phrases.append("")
+            }
+            let index = phrases.count - 1
+            offsets.append((index, phrases[index].utf16.count))
+            let part = text.substring(with: NSRange(location: start, length: end - start))
+            phrases[index] += part.trimmingCharacters(in: .whitespaces)
         }
-        let phrases = text == text.uppercased() ? lines.map { $0.lowercased() } : lines
+        if bubble.text == bubble.text.uppercased() { phrases = phrases.map { $0.lowercased() } }
         guard let audio = session?.render(phrases, voice: voice.rawValue, speed: Float(speed), starts: starts),
-            let timing = starts as? [Double], timing.count == lines.count
+            let timing = starts as? [Double], timing.count == phrases.count
         else { return nil }
-        return Clip(audio: audio, starts: timing)
+        let lineTimes = offsets.map { index, position in
+            guard position > 0 else { return timing[index] }
+            let end = index + 1 < timing.count ? timing[index + 1] : Double(audio.count - 44) / 48000 - 0.3
+            let fraction = Double(position) / Double(phrases[index].utf16.count)
+            return timing[index] + max(0, end - timing[index]) * fraction
+        }
+        return Clip(audio: audio, starts: lineTimes)
     }
 }
 

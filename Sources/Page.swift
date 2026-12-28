@@ -40,7 +40,7 @@ struct Page {
     private let height: CGFloat
 
     init(_ page: CGImage) {
-        image = GrayImage(page, limit: 640)
+        image = GrayImage(page, limit: 1800)
         width = CGFloat(page.width)
         height = CGFloat(page.height)
     }
@@ -84,10 +84,10 @@ struct Page {
             var ink = 0
             for j in start..<end {
                 let offset = horizontal ? i * image.width + j : j * image.width + i
-                if image.pixels[offset] < 234 { ink += 1 }
-                if ink * 40 > end - start { break }
+                if image.pixels[offset] < 226 { ink += 1 }
+                if ink * 30 > end - start { break }
             }
-            run = ink * 40 <= end - start ? run + 1 : 0
+            run = ink * 30 <= end - start ? run + 1 : 0
             if run >= 2 {
                 let position = CGFloat(i) / scale
                 if position > lower

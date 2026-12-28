@@ -44,3 +44,32 @@ let repeated = Bubble([Line(text: phrases[0], box: CGRect(x: 50, y: 120, width: 
 let newBubble = history.unread([greeting, repeated])
 precondition(newBubble.count == 1 && newBubble[0].box == repeated.box)
 print("Handled small text, navigation, clipped lines and repeated phrases")
+
+let single = CGRect(x: 10, y: 10, width: 90, height: 20)
+for effect in ["GRRR...", "GWEH!", "KUN? 7 > KUN = (SNIFF)", "BZZZZ", "THUD!", "CLINK CLINK"] {
+    precondition(Dialogue.group([Line(text: effect, box: single)]).isEmpty, effect)
+}
+for phrase in ["Wait!", "No!", "Hurry!", "I heard a thud.", "Ken-kun!", "What a crash!"] {
+    precondition(Dialogue.group([Line(text: phrase, box: single)]).count == 1, phrase)
+}
+precondition(Dialogue.isDialogue("...A"))
+let panelContext = CGContext(
+    data: nil, width: 900, height: 1150, bitsPerComponent: 8, bytesPerRow: 900,
+    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+)!
+panelContext.setFillColor(gray: 1, alpha: 1)
+panelContext.fill(CGRect(x: 377, y: 0, width: 4, height: 1150))
+let boxes = [
+    Line(text: "Top right", box: single.offsetBy(dx: 620, dy: 90)),
+    Line(text: "Lower right", box: single.offsetBy(dx: 480, dy: 360)),
+    Line(text: "Top left", box: single.offsetBy(dx: 250, dy: 95)),
+]
+let panels = Page(panelContext.makeImage()!)
+let sorted = panels.ordered(Dialogue.group(boxes))
+precondition(sorted.map(\.text) == boxes.map(\.text))
+print("Kept short replies, skipped effects and followed a narrow panel gutter")
+
+let splitWord = Bubble([Line(text: "INTER-", box: single), Line(text: "ESTING.", box: single)])
+precondition(splitWord.text == "INTERESTING.")
+let compound = Bubble([Line(text: "LONG-", box: single), Line(text: "EARS!", box: single)])
+precondition(compound.text == "LONG-EARS!")

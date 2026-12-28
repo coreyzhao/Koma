@@ -15,6 +15,8 @@ The player has controls for replaying the visible dialogue, pausing, skipping a 
 
 Koma looks for gutters between panels and groups nearby lines into bubbles. It reads panels from top to bottom and right to left. Small or stylized lettering, overlapping bubbles, and irregular layouts can cause mistakes. Zoom in or select a smaller area if the reader misses dialogue. Keep the browser window in place while scrolling.
 
+Koma skips common standalone sound effects and repeated noise words. This filter can miss unusual lettering or skip a short exclamation. Click the next bubble button to skip anything it reads by mistake.
+
 ## Voices
 
 Heart is the default. Bella, Michael, and Emma are also available offline. Koma uses the timing information from Kokoro to follow the lines in each bubble. Very long bubbles and synthesis errors fall back to a macOS voice. You can also choose an installed Mac voice directly.
