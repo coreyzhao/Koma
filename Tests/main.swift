@@ -73,3 +73,24 @@ let splitWord = Bubble([Line(text: "INTER-", box: single), Line(text: "ESTING.",
 precondition(splitWord.text == "INTERESTING.")
 let compound = Bubble([Line(text: "LONG-", box: single), Line(text: "EARS!", box: single)])
 precondition(compound.text == "LONG-EARS!")
+
+let stammer = [Line(text: "S-", box: single), Line(text: "SAY...", box: single.offsetBy(dx: 0, dy: 24))]
+precondition(Dialogue.isDialogue("S-"))
+precondition(Dialogue.group(stammer).map(\.text) == ["S-SAY..."])
+let plural = Bubble([Line(text: "MON-", box: single), Line(text: "STERS,", box: single)])
+precondition(plural.text == "MONSTERS,")
+precondition(!Dialogue.isDialogue("Chapter 21: The End"))
+for noise in ["GORI (GRIND)", "PON (PAT)", "ZUI (LOOM)"] {
+    precondition(Dialogue.group([Line(text: noise, box: single)]).isEmpty)
+}
+let chart = ["VITAMINS", "IRON", "ENERGY", "Ingredients", "IT'S READY!"].enumerated().map { index, text in
+    Bubble([Line(text: text, box: single.offsetBy(dx: CGFloat(100 * index), dy: 50))])
+}
+precondition(panels.ordered(chart).map(\.text) == ["IT'S READY!"])
+let exchange = [
+    Bubble([Line(text: "First", box: CGRect(x: 700, y: 110, width: 80, height: 50))]),
+    Bubble([Line(text: "Still speaking", box: CGRect(x: 600, y: 175, width: 135, height: 90))]),
+    Bubble([Line(text: "Reply", box: CGRect(x: 430, y: 120, width: 70, height: 120))]),
+]
+precondition(panels.ordered(exchange).map(\.text) == exchange.map(\.text))
+print("Preserved stammers, joined split words and excluded labels and chapter footers")

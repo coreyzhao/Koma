@@ -106,6 +106,12 @@ final class Reader: NSObject, ObservableObject {
         onStop(error)
     }
 
+    @concurrent private static func readPage(_ image: CGImage) async throws -> [Bubble] {
+        let lines = try Dialogue.recognize(image)
+        try Task.checkCancellation()
+        return Page(image).ordered(Dialogue.group(lines))
+    }
+
     private func changed(_ image: CGImage) {
         scan?.cancel()
         silence()
@@ -116,10 +122,7 @@ final class Reader: NSObject, ObservableObject {
         scan = Task {
             do {
                 try await Task.sleep(for: .milliseconds(450))
-                let bubbles = try await Task.detached(priority: .userInitiated) {
-                    let lines = try Dialogue.recognize(image)
-                    return Page(image).ordered(Dialogue.group(lines))
-                }.value
+                let bubbles = try await Self.readPage(image)
                 try Task.checkCancellation()
                 visible = bubbles
                 canReplay = !bubbles.isEmpty

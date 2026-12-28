@@ -52,10 +52,61 @@ struct Page {
             let clearance = line.height * (complete ? 0.5 : 1.5)
             return height - line.maxY > clearance && bubble.box.minY > 1
         }
-        return panels(visible, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let breaks = rowBreaks()
+        return zip([0] + breaks, breaks + [height]).flatMap { start, end -> [Bubble] in
+            let row = visible.filter { $0.box.midY >= start && $0.box.midY < end }
+            guard !row.isEmpty else { return [] }
+            let rect = CGRect(x: 0, y: start, width: width, height: end - start)
+            let cropped = end == height && rect.height < height * 0.42 && !hasBottomEdge()
+            return panels(story(in: row), in: rect, cropped: cropped)
+        }
     }
 
-    private func panels(_ bubbles: [Bubble], in rect: CGRect) -> [Bubble] {
+    private func story(in row: [Bubble]) -> [Bubble] {
+        let nutrition = ["energy", "vitamins", "calcium", "carbs", "fat", "protein", "calories", "sodium", "iron"]
+        let labels = row.filter { nutrition.contains($0.key) }
+        let list = row.first { $0.lines.first?.text.lowercased().hasPrefix("ingredients") == true }
+        guard labels.count >= 3 || list != nil else { return row }
+        return row.filter { bubble in
+            if let list, bubble.box.minY >= list.box.minY - 1,
+                abs(bubble.box.minX - list.box.minX) < list.box.width * 0.3
+            {
+                return false
+            }
+            if bubble.lines.count == 1 && !bubble.text.contains(where: { ".!?…".contains($0) }) { return false }
+            return !nutrition.contains(bubble.key)
+        }
+    }
+
+    private func ink(_ y: Int, below threshold: UInt8) -> Int {
+        let start = y * image.width
+        return image.pixels[start..<(start + image.width)].count { $0 < threshold }
+    }
+
+    private func hasBottomEdge() -> Bool {
+        let start = max(0, image.height - image.height / 12)
+        return (start..<image.height).contains { ink($0, below: 95) * 3 > image.width }
+    }
+
+    private func rowBreaks() -> [CGFloat] {
+        var cuts = [CGFloat]()
+        var white = 0
+        for y in 0..<image.height {
+            if ink(y, below: 226) * 30 <= image.width {
+                white += 1
+                continue
+            }
+            defer { white = 0 }
+            let top = y - white
+            guard white >= 4, top >= 3, y + 3 <= image.height else { continue }
+            let above = (top - 3..<top).contains { ink($0, below: 95) * 3 > image.width }
+            let below = (y..<y + 3).contains { ink($0, below: 95) * 3 > image.width }
+            if above && below { cuts.append(CGFloat(y - white / 2) * height / CGFloat(image.height)) }
+        }
+        return cuts
+    }
+
+    private func panels(_ bubbles: [Bubble], in rect: CGRect, cropped: Bool = false) -> [Bubble] {
         guard bubbles.count > 1 else { return bubbles }
         for horizontal in [true, false] {
             if let cut = gutter(in: rect, horizontal: horizontal, between: bubbles) {
@@ -64,6 +115,9 @@ struct Page {
                 let (a, b) = rect.divided(
                     atDistance: horizontal ? cut - rect.minY : rect.maxX - cut,
                     from: horizontal ? .minYEdge : .maxXEdge)
+                if cropped && !horizontal {
+                    return panels(first, in: a)
+                }
                 return panels(first, in: a) + panels(second, in: b)
             }
         }
@@ -106,8 +160,12 @@ struct Page {
         var remaining = bubbles.sorted { $0.box.minY < $1.box.minY }
         var result: [Bubble] = []
         while let top = remaining.first {
-            let edge = top.box.minY + top.box.height * 0.65
-            let row = remaining.prefix { $0.box.minY < edge }
+            var edge = top.box.maxY
+            let row = remaining.prefix { bubble in
+                guard bubble.box.minY < edge else { return false }
+                edge = max(edge, bubble.box.maxY)
+                return true
+            }
             result += row.sorted { $0.box.midX > $1.box.midX }
             remaining.removeFirst(row.count)
         }
